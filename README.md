@@ -2,7 +2,7 @@
 
 **同一批回执，换个顺序，结论会变吗？** 这是一个离线核对工具。它把重复投递、同号异文、超时、跨站点重号和操作对象变化分开，保留需要人核实的矛盾。适合先拿合成样例讨论验收规则，再接业务字段。
 
-[在线复现实验](https://2968687364.github.io/receipt-replay-lab/) · [下载单文件版](https://github.com/2968687364/receipt-replay-lab/releases/latest/download/receipt-replay.html) · [重启实验源码](./restart.cjs) · [讨论定制适配](https://github.com/2968687364/receipt-replay-lab/issues/new)
+[在线复现实验](https://2968687364.github.io/receipt-replay-lab/) · [下载单文件版](https://github.com/2968687364/receipt-replay-lab/releases/latest/download/receipt-replay.html) · [重启实验源码](./restart.cjs) · [讨论定制适配](https://github.com/2968687364/receipt-replay-lab/issues/new?template=adaptation.yml)
 
 ![回执复盘台桌面示例](./preview.png)
 

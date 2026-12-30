@@ -1,0 +1,44 @@
+name: 离线核对适配咨询
+description: 给一组虚构的输入和期望结果，确认现有功能能否解决。请勿上传真实数据。
+title: "[适配咨询] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这是公开讨论区。请勿提供个人联系方式、真实订单、业务日志、私有链接、密钥或支付信息。
+        基础工具可免费使用。提交表单不产生任何付费义务，不代表已达成委托。
+  - type: textarea
+    id: objective
+    attributes:
+      label: 要核对哪一步？
+      placeholder: 例如：批量导入任务超时后又收到回调，需要区分重复送达和内容冲突。
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 虚构样例与规则
+      description: 可只给字段名。说明哪些编号保持不变，哪些状态允许更新。
+      placeholder: |
+        操作 A，通知 E1，状态“已受理”
+        操作 A，通知 E1，状态“已完成”
+        同号状态允许从受理变为完成，按版本号排序。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望输出与验收标准
+      placeholder: 例如：按操作输出一行，另列冲突原因；最多 5,000 条输入；在本地用 Node.js 执行。
+    validations:
+      required: true
+  - type: dropdown
+    id: request
+    attributes:
+      label: 这次想了解什么？
+      options:
+        - 现有工具能否直接处理
+        - 需要定制，想先了解范围与报价
+        - 有一条可公开讨论的改进建议
+    validations:
+      required: true
