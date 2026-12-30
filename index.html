@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>回执复盘台 · Receipt Replay Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f2;color:#132f30;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main,header,footer{max-width:1130px;padding:0 26px;margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{height:80px}header strong{letter-spacing:1px;font-size:18px}header i{font-style:normal;border-radius:7px;background:#143e3e;color:#b9f5bc;padding:4px 8px;margin-right:10px}small,footer,.muted{color:#536b6c;font-size:13px}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-1px;line-height:1.25;margin:22px 0 10px}p{margin:0 0 16px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 16px}button,select{font:inherit;font-size:14px;cursor:pointer;border:1px solid #ccd6d2;color:inherit;background:#fff;padding:8px 14px;border-radius:8px}button:hover,button:focus-visible{border-color:#236b65}button[aria-pressed=true],.solid{color:white;background:#134f4a;border-color:#134f4a}button:disabled{opacity:.4;cursor:default}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}section{background:white;border:1px solid #dce3dd;border-radius:14px;padding:22px;min-width:0}h2{font-size:17px;margin:0}h3{font-size:14px;font-weight:500;margin:18px 0 6px}.tag{font-size:12px;background:#e7f3ee;padding:3px 9px;border-radius:6px;color:#206253}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;margin:12px 0 16px}th,td{border-bottom:1px solid #e5eae7;padding:10px 4px;overflow-wrap:anywhere}th{font-weight:400;font-size:12px;color:#536b6c}td:first-child{font-family:monospace}.red{color:#ab3928}.bar{display:flex;border-radius:6px;overflow:hidden;min-height:38px;margin-bottom:7px}.bar span{font-size:13px;text-align:center;padding:8px 0;color:white;white-space:nowrap;overflow:hidden}.ok{background:#167368}.rejected{background:#5a6d89}.conflict{background:#ac482d}.pending,.orphan{background:#906012}.note{background:#f1f5f2;border-left:3px solid #688e7b;padding:12px 14px;font-size:14px;margin:18px 0 0;overflow-wrap:anywhere}.card{margin-top:16px}details{margin-top:14px}summary{cursor:pointer;font-weight:600;font-size:14px}textarea{width:100%;min-height:230px;font:13px/1.5 Consolas,monospace;background:#f8faf8;color:#173838;border:1px solid #bbc9c4;border-radius:8px;resize:vertical;padding:12px;margin:12px 0}.scroll{overflow:auto;max-height:350px}.scroll table{min-width:430px}footer{padding-top:22px;padding-bottom:32px}#error{font-size:14px;color:#a32620;margin:10px 0}#error:empty{display:none}#result{overflow-wrap:anywhere}#dist{margin-top:18px}#dist b{font-size:26px}#dist small{margin-left:6px}code{font-family:Consolas,monospace}button:focus-visible,summary:focus-visible{outline:3px solid #f6b969;outline-offset:2px}@media(max-width:760px){.grid{grid-template-columns:1fr}main,header,footer{padding-left:14px;padding-right:14px}section{padding:16px}header{height:64px}nav button{font-size:13px;padding:7px 10px}header small{font-size:11px}h1{margin-top:12px}}
+</style>
+<header><strong><i>↻</i>回执复盘台</strong><small>离线运行 · 不上传数据</small></header>
+<main>
+<h1>同一批回执，换个顺序，结论会变吗？</h1>
+<p class="muted">用合成事件对照两种处理规则。这里只读记录，不连接设备，不触发重试。</p>
+<nav id="scenarios" aria-label="示例场景"></nav>
+<div class="grid">
+<section><div class="row"><h2>输入事件</h2><span class="tag" id="count"></span></div><div class="scroll"><table><thead><tr><th>事件号</th><th>站点 / 操作</th><th>动作 / 对象</th><th>结果</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="row"><button id="reverse">倒序重放</button><button id="edit">编辑 JSON ↓</button></div></section>
+<section aria-live="polite"><div class="row"><h2>顺序对照</h2><span class="tag" id="mode"></span></div><div id="dist"></div><div id="result" class="note"></div></section>
+</div>
+<section class="card"><div class="row"><h2>按操作核对</h2><button id="download">导出报告 ↓</button></div><div class="scroll"><table><thead><tr><th>站点 / 操作</th><th>结论</th><th>相同副本</th><th>冲突事件号</th><th>核对依据</th></tr></thead><tbody id="report"></tbody></table></div>
+<details id="editor"><summary>粘贴脱敏 JSON 或修改示例</summary><p class="muted">每条必须含 site、op、kind、target、event、result 六个字符串。result 可为 sent、timeout、accepted、collected、ok 或 rejected。单批最多 10,000 条。</p><textarea id="input" spellcheck="false" aria-label="事件 JSON"></textarea><div class="row"><button class="solid" id="run">运行核对</button><button id="undo">还原上次输入</button></div><div id="error" role="alert"></div></details>
+<details><summary>两种规则有什么区别？</summary><p>简化规则：按事件号去重，保留首条；不同号的明确终态以最后到达为准。核对规则：先比较同站点事件号的完整内容，再将证据按站点和操作号汇总。有冲突就保留待核，不猜哪一条是真的。</p><p>只有上下游约定事件号不可变且站点内唯一时才适用。可更新的状态流需要先加入版本号。受理、超时和实物收回都不是明确的业务成功。全部排列模拟的是日志读取顺序，不代表设备执行顺序或真实概率。</p></details></section>
+</main><footer>Receipt Replay Lab · v1.0 <span>仅做批次核对，不验证回执真实性或实际业务结果。</span></footer>
+<script src="replay.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const names={collision:'同号矛盾',duplicate:'相同副本',accepted:'受理后超时',sites:'跨站点同号',binding:'对象变化'};
+const label={sent:'已发出',timeout:'超时',ok:'成功',rejected:'拒绝',accepted:'已受理',collected:'已收回',pending:'待核',orphan:'缺发送记录',conflict:'冲突待核'};
+let current,output,scenario;
+function add(parent,tag,text,cls=''){const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el}
+function tr(parent,values){const row=add(parent,'tr','');for(const v of values)add(row,'td',v);return row}
+function bar(title,tally,total){
+ add($('dist'),'h3',title);
+ const el=add($('dist'),'div','','bar');
+ for(const k of Object.keys(tally).sort()){
+   const pct=tally[k]*100/total;
+   const span=add(el,'span',pct>=22?label[k]+' '+tally[k]:'',k);span.style.width=pct+'%';
+   span.title=label[k]+' '+tally[k];
+ }
+ if(Object.values(tally).some(n=>n*100/total<22))add($('dist'),'small',Object.entries(tally).map(([k,v])=>label[k]+' '+v).join(' · '));
+}
+function draw(rows,key){
+ const report=Replay.project(rows);
+ const comparison=rows.length<=7&&report.length===1?Replay.compare(rows):null;
+ current=rows;scenario=key;output={report,comparison};
+ $('input').value=JSON.stringify(rows,null,2);$('error').textContent='';$('download').disabled=false;
+ for(const b of $('scenarios').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));
+ for(const id of ['rows','dist','report'])$(id).replaceChildren();
+ $('count').textContent=rows.length+' 条记录'+(rows.length>100?' · 显示前 100 条':'');
+ for(const r of rows.slice(0,100)){
+  const row=tr($('rows'),[r.event,r.site+' / '+r.op,r.kind+' / '+r.target,label[r.result]]);
+  if(report.length===1&&report[0].conflicts.includes(r.event))row.className='red';
+ }
+ $('mode').textContent=comparison?'不重复全排列':'批量模式';
+ if(comparison){
+   add($('dist'),'b',comparison.orders);add($('dist'),'small','种读取顺序');
+   bar('按事件号只保留首条',comparison.naive,comparison.orders);
+   bar('先查内容冲突，再汇总',comparison.checked,comparison.orders);
+   const reason=report[0].reasons.join('；')||'未发现规则内冲突';
+   $('result').textContent='核对结论：'+label[report[0].state]+'。'+reason+'。';
+ }else{
+   add($('dist'),'b',report.length);add($('dist'),'small','项独立操作');
+   const counts={};for(const r of report)counts[r.state]=(counts[r.state]||0)+1;
+   bar('各操作的核对结果',counts,report.length);
+   $('result').textContent='仅在同一站点、同一操作且不超过 7 条事件时穷举顺序。当前逐项核对，报告包含全部结果。';
+ }
+ for(const r of report.slice(0,100))tr($('report'),[r.site+' / '+r.op,label[r.state],r.copies,r.conflicts.join(', ')||'—',r.reasons.join('；')||'已发出，收到明确终态']);
+ if(report.length>100)add($('report'),'tr','仅显示前 100 项，请导出完整结果。');
+}
+for(const [key,title] of Object.entries(names)){const b=add($('scenarios'),'button',title);b.dataset.key=key;b.onclick=()=>draw(Replay.samples[key],key)}
+$('reverse').onclick=()=>draw([...current].reverse(),scenario);
+$('edit').onclick=()=>{$('editor').open=true;$('input').focus()};
+$('input').oninput=()=>{$('download').disabled=true;$('error').textContent='内容有改动，以上仍为上次运行结果。'};
+$('run').onclick=()=>{try{draw(JSON.parse($('input').value),null)}catch(e){$('error').textContent='未更新结果：'+e.message;$('download').disabled=true}};
+$('undo').onclick=()=>draw(current,scenario);
+$('download').onclick=()=>{const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(output,null,2)],{type:'application/json'}));link.download='replay-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
+draw(Replay.samples.collision,'collision');
+</script></html>
