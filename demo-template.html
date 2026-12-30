@@ -1,0 +1,80 @@
+<main>
+<style>
+a{color:#075f56}#tape{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}#tape div{background:#ebf1ed;border-radius:9px;padding:12px 10px;overflow-wrap:anywhere}#tape .after{background:#f3ebdf}#tape b,#tape small{display:block}#tape .dropped{box-shadow:inset 0 0 0 2px #b54c32;color:#9e3722}#tape .dropped b{text-decoration:line-through}#tape small{font-size:12px}input{width:100%;accent-color:#154e48;cursor:pointer}.answer{font-size:24px;font-weight:bold;line-height:1.5;margin:10px 0}.grid{margin-top:16px}#stats{margin:12px 0 0}#stats strong{font-size:26px}#text{min-height:3em}#legend{gap:4px}#legend button{font-size:13px;padding:6px 10px}#legend .solid{background:#154e48}#totals{overflow-x:auto}#totals table{min-width:410px}#totals tr.active{background:#e7f3ee}#totals td,#totals th{padding-left:8px}nav{margin-top:16px}footer a{padding:5px}#tape small:last-child{font-size:11px}#tape b{margin:4px 0}@media(max-width:580px){#tape{gap:4px}#tape div{padding:8px 5px;font-size:13px}#tape small{font-size:11px}.answer{font-size:22px}#legend button{padding:5px 9px}header small{font-size:10px}}
+@media(max-width:580px){#totals table{min-width:0;font-size:13px;table-layout:fixed}#totals th{line-height:1.4}#totals td,#totals th{padding:7px 3px;text-align:center}#legend{width:100%;justify-content:flex-start;gap:8px}#tape small{letter-spacing:-.5px}}</style>
+<h1>重启前后，哪条回执丢了？</h1>
+<p>同一笔续住操作，两条回执都叫 R1，内容却不同。拖动重启位置，看前台会显示什么。</p>
+<section>
+<div class="row"><h2>四条模拟日志</h2><div class="row" id="legend"><button id="swap">交换两条 R1</button><button id="same" aria-pressed="false">改成相同副本</button></div></div>
+<div id="tape"></div>
+<label for="cut" id="where"></label><input id="cut" type="range" min="0" max="4" step="1" value="3">
+<div class="row muted"><span>读取前</span><span>读取两条后</span><span>全部读完后</span></div>
+</section>
+<div class="grid" aria-live="polite">
+<section><h2>重启后，见过同号就跳过</h2><div id="weak" class="answer"></div><div id="weakNote"></div></section>
+<section><h2>重启后，按完整内容核对</h2><div id="strong" class="answer"></div><div id="strongNote"></div></section>
+</div>
+<section class="card">
+<div class="row"><h2>如果读取顺序也变了呢？</h2><span class="tag">24 种顺序 × 5 个重启位置</span></div>
+<div id="stats"></div><div id="totals"></div>
+<small>表中每行有 24 种按记录位置区分的读取顺序，包括相同副本的位置交换。实验只模拟 JSON 保存与还原，不是真实设备试验或故障概率。假设站点内事件号唯一且内容不可变；若上游允许更改同号状态，应先核实版本规则。</small>
+</section>
+</main>
+<footer><span>Receipt Replay Lab · 开源教学演示</span><div><a href="https://github.com/2968687364/receipt-replay-lab/blob/main/restart.cjs">复现实验</a> · <a href="https://github.com/2968687364/receipt-replay-lab/releases/tag/v1.0.0">离线核对工具</a></div></footer>
+<script>
+const el=id=>document.getElementById(id);
+const names={sent:'发出',timeout:'超时',ok:'成功',rejected:'拒绝',conflict:'冲突待核'};
+let same=false,swap=false;
+function* orders(rows){
+ if (!rows.length){yield [];return}
+ for(const [i,r] of rows.entries())for(const tail of orders(rows.filter((_,j)=>i!==j)))yield [r,...tail];
+}
+function run(rows,cut){
+ const before=JSON.parse(JSON.stringify(rows.slice(0,cut)));
+ const ids=new Set(before.map(r=>r.event));
+ const drop=rows.map((r,i)=>i>=cut&&ids.has(r.event));
+ const kept=rows.filter((_,i)=>!drop[i]);
+ return {drop,weak:Replay.project(kept)[0].state,strong:Replay.project([...before,...rows.slice(cut)])[0].state};
+}
+function add(parent,tag,text,style=''){
+ const node=document.createElement(tag);node.textContent=text;node.className=style;parent.append(node);return node;
+}
+function show(){
+ const rows=[...(same?Replay.samples.duplicate:Replay.samples.collision)];
+ if(swap)[rows[2],rows[3]]=[rows[3],rows[2]];
+ const cut=Number(el('cut').value);
+ const {drop,weak,strong}=run(rows,cut);
+ el('where').textContent=['未读记录时重启','读完第 1 条后重启','读完第 2 条后重启','读完第 3 条后重启','全部读完后重启'][cut];
+ el('same').textContent=same?'恢复矛盾回执':'改成相同副本';
+ el('same').setAttribute('aria-pressed',String(same));el('swap').disabled=same;
+ el('tape').replaceChildren();
+ rows.forEach((r,i)=>{
+   const cell=add(el('tape'),'div','',(i>=cut?'after ':'')+(drop[i]?'dropped':''));
+   add(cell,'small',r.event+' · '+(i<cut?'重启前':'重启后'));add(cell,'b',names[r.result]);
+   add(cell,'small',drop[i]?'按号跳过':'参与核对');
+ });
+ el('weak').textContent=names[weak];el('strong').textContent=names[strong];
+ el('weak').className='answer'+(weak!==strong?' red':'');
+ el('weakNote').textContent=drop.some(Boolean)?(same?'跳过的是相同副本，结论不变。':'第二条 R1 被当作副本丢弃，留下了单边结论。'):'两条 R1 落在同一批次，批内仍会比较内容。';
+ el('strongNote').textContent=same?'两份内容相同，只保留一份业务结果。':'同号却给出相反结论。保留两份证据，核对原操作，不自动重发。';
+ const table=document.createElement('table'),head=add(table,'tr','');
+ ['已读条数','按号：成功','按号：拒绝','按号：冲突','完整：冲突'].forEach(t=>add(head,'th',t));
+ let missed=0;
+ for(let k=0;k<=4;k++){
+  const count={ok:0,rejected:0,conflict:0};let full=0;
+  for(const order of orders(rows)){
+   const result=run(order,k);count[result.weak]++;full+=Number(result.strong==='conflict');
+   missed+=Number(result.weak!==result.strong);
+  }
+  const tr=add(table,'tr','',k===cut?'active':'');
+  [k,count.ok,count.rejected,count.conflict,full].forEach(v=>add(tr,'td',v));
+ }
+ el('totals').replaceChildren(table);el('stats').replaceChildren();
+ add(el('stats'),'strong',missed+' / 120',missed?'red':'');
+ add(el('stats'),'span',missed?' 个组合漏掉冲突，其中 20 个显示成功。':' 个组合结论不同。相同副本不会引发误报。');
+}
+el('cut').oninput=show;
+el('swap').onclick=()=>{swap=!swap;show()};
+el('same').onclick=()=>{same=!same;show()};
+show();
+</script></html>
